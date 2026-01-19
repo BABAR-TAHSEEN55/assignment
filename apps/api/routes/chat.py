@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
+from fastapi.responses import StreamingResponse
 import logging
 
 from services.rag_chain import RAGChainService
@@ -132,4 +133,51 @@ async def get_available_sources(
         logger.error(f"Sources endpoint error: {e}")
         raise HTTPException(
             status_code=500, detail=f"Failed to get source information: {str(e)}"
+        )
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    chat_request: ChatRequest,
+    vector_service: VectorStoreService = Depends(get_vector_service),
+) -> StreamingResponse:
+    """
+    Stream chat with the AI tutor.
+    """
+    try:
+        rag_service = RAGChainService(vector_service)
+
+        filter_dict = {}
+        if chat_request.filter_by_type:
+            filter_dict["type"] = chat_request.filter_by_type
+        if chat_request.filter_by_file:
+            filter_dict["file_name"] = chat_request.filter_by_file
+
+        chat_history = []
+        if chat_request.chat_history:
+            for msg in chat_request.chat_history:
+                chat_history.append({"role": msg.role, "content": msg.content})
+
+        async def generate():
+            async for chunk in rag_service.generate_streaming_response(
+                query=chat_request.message,
+                chat_history=chat_history,
+                k=chat_request.k,
+                filter_dict=filter_dict if filter_dict else None,
+            ):
+                yield f"data: {chunk}\n\n"
+
+        return StreamingResponse(
+            generate(),
+            media_type="text/plain",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+            },
+        )
+
+    except Exception as e:
+        logger.error(f"Stream chat endpoint error: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to process stream chat request: {str(e)}"
         )
