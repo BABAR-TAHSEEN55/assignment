@@ -23,6 +23,11 @@ class Settings:
     QDRANT_URL: str = os.getenv("QDRANT_URL", "http://localhost:6333")
     QDRANT_COLLECTION_NAME: str = os.getenv("QDRANT_COLLECTION_NAME", "lizen")
 
+    AWS_ACCESS_KEY_ID: str = os.getenv("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+    AWS_REGION: str = os.getenv("AWS_REGION", "eu-north-1")
+    S3_BUCKET_NAME: str = os.getenv("S3_BUCKET_NAME", "")
+
     # Document Processing
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
@@ -33,6 +38,13 @@ class Settings:
 
     # CORS
     ALLOWED_ORIGINS: list = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+    def validate_s3_config(self):
+        """Validate S3 configuration."""
+        if not all(
+            [self.AWS_ACCESS_KEY_ID, self.AWS_SECRET_ACCESS_KEY, self.S3_BUCKET_NAME]
+        ):
+            raise ValueError("S3 configuration is incomplete")
 
 
 settings = Settings()
